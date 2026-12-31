@@ -2112,6 +2112,12 @@ try { if (localStorage.getItem('nfl-filter') === 'flag') $('f-flag').click(); } 
     if (!p || RANK[h.kind] < RANK[p.kind]) top.set(k, h);
   });
   const BETS = [...top.values()], R = recOf(BETS);
+  // bankroll bets with money that are not in the 1-unit list above
+  const BKO = (D.lab || {}).bankroll || {};
+  const OTH = Object.keys(BKO.weeks || {}).filter(k => k.startsWith(D.season + '-')).sort()
+    .flatMap(k => (BKO.weeks[k].bets || []).map(b => ({...b, wk: k})))
+    .filter(b => (b.result === 'W' || b.result === 'L' || b.result === 'P') && !top.has(`${b.game_id}|${b.market}|${b.side}`));
+  const RO = recOf(OTH), OPNL = OTH.reduce((a, b) => a + (+b.pnl || 0), 0);
   const byKind = k => H.filter(h => h.kind === k);
   const BB = recOf(byKind('best')), PAPER = byKind('paper'), RP = recOf(PAPER), TL = recOf(byKind('teaser'));
   const backBest = Object.entries((D.records || {}).seasons || {}).filter(([s, v]) => +s < D.season && v.best)
@@ -2129,6 +2135,11 @@ try { if (localStorage.getItem('nfl-filter') === 'flag') $('f-flag').click(); } 
        ${list(BETS, `No bets graded yet this season. Bets are graded after each game at the line they locked at.`)}
        ${small(graded(R))}
        <p class="dnote">1 unit per bet at the locked price. A pick flagged by two rules counts once, under its higher tier. Void bets (a required quarterback didn't start) don't count, and neither do passes (a rule's pick the bankroll skipped because the price left no edge${(() => { const ps = H.filter(h => h.passed && (h.result === 'W' || h.result === 'L')); return ps.length ? `; ${ps.length} so far, ${ps.filter(h => h.result === 'W').length}–${ps.filter(h => h.result === 'L').length}` : ''; })()}). ${jump('bets', "This week's bets →")}</p>`},
+    // Dec 30, 2026 (Ronnie): money bets outside the 1-unit record (trial stakes, first-half bets) get their own tile
+    ...(OTH.length ? [{key: 'other', lbl: 'Other bets', big: wl(RO), sub: `${tone(OPNL, (OPNL >= 0 ? '+$' : '−$') + Math.abs(OPNL).toFixed(2))} · trial & first-half`, title: `Other bets · ${D.season}`,
+     body: () => `<div class="sb-stats"><span>Record <b>${wl(RO)}</b></span><span>Win rate <b>${pctTxt(RO)}</b></span><span>At 1 unit each <b>${uTxt(RO.u)}</b></span><span>Bankroll result <b>${tone(OPNL, (OPNL >= 0 ? '+$' : '−$') + Math.abs(OPNL).toFixed(2))}</b></span></div>
+       <ul class="gl">${OTH.slice().sort((a, b) => b.wk.localeCompare(a.wk)).map(b => `<li><div><b>${esc(b.label || b.side)}</b><span class="pill t-none">${b.market === 'h1_total' ? 'First half' : 'Trial'}</span><small>Week ${+b.wk.slice(5)} · ${b.price != null ? px(b.price) : ''} · stake $${(+b.stake || 0).toFixed(2)}${b.strategy ? ' · ' + esc(STRAT[b.strategy] || b.strategy) : ''}</small></div><div class="r">${res(b.result)}${b.pnl != null ? tone(b.pnl, (b.pnl >= 0 ? '+$' : '−$') + Math.abs(b.pnl).toFixed(2)) : ''}</div></li>`).join('')}</ul>
+       <p class="dnote">Bets the bankroll put money on that are not in the All bets record: small trial stakes on rules still being tested (trial stakes stopped Nov 29) and first-half totals. Kept separate so All bets stays a clean 1 unit per pick. Bankroll total = All bets plus these.</p>`}] : []),
     // Dec 30, 2026 (Ronnie): Best Bets tile removed from the scoreboard
     // Dec 30, 2026 (Ronnie): retired every-game picks no longer get a scoreboard tile
     ...(EGP.status === 'off' ? [] : [{key: 'ats', lbl: 'Every-game picks', big: wl(AA), sub: EGP.status === 'off' ? `retired after Week ${(EGP.since_week || [0, 6])[1] - 1} · ${tone(AA.units, uTxt(AA.units))}` : `High ${wl(AH)}${(AA.w || 0) + (AA.l || 0) ? ` · ${tone(AA.units, uTxt(AA.units))}` : ''}`, title: 'Every-game picks',
