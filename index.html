@@ -243,6 +243,7 @@ details.more-d summary:focus-visible{outline:2px solid var(--accent);outline-off
 .clog li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;padding:6px 0;border-bottom:1px solid var(--rule)}
 .clog li span:first-child{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
 /* v3.3: every-game picks + run now */
+#every-game-picks{display:none!important} /* Dec 30, 2026 (Ronnie): every-game picks removed from the dashboard */
 .picks{display:grid;gap:6px}
 .pk-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:9px 12px}
 .pk-row .what{min-width:0}
@@ -741,7 +742,7 @@ a{color:var(--accent-ink)}
     <div class="method">
       <div><h3>Ratings</h3><p>Plays since 2016 feed weighted ridge regressions for dropback EPA, rush EPA, dropback and rush success rate, neutral-situation pass rate and plays per game, each split into offense, defense and home effects. Recent weeks count most (a play's weight halves about every 8 weeks) and last season's plays get a further 16% discount, so this season is about 45% of the picture by Week 5 and 85% by Week 18. Starting QBs get their own term that follows them across teams.</p></div>
       <div><h3>Injuries, wind, travel</h3><p>Injury clusters count starters ruled Out or Doubtful, weighted by their snap share over the last four games, so a starter who just went down counts fully and a long-term absence is already in the ratings. Wind above 10 mph at outdoor games lowers totals. West-coast teams in early Eastern kickoffs have covered more often than the market expects.</p></div>
-      <div><h3>Every-game picks (retired Oct 11, 2026)</h3><p>Through Week 5 of 2026 the model picked a side against the consensus spread in every game. They were retired because picks this close to a good line are coin flips (within 1.5 points: 376–383 since 2018); from Week 6 each game card shows that game's actual bets (or "none yet") instead. How they worked: Its confidence is the share of picks like it that covered in the walk-forward backtest, shrunk toward 50%. <span class="pill t-high">High</span> means that rate clears break-even at −110 with room; the rest are close to coin flips. Picks lock with the bets and are graded at the locked line. They're picks, not bets: since Oct 10 spread bets are on paper (High picks went 131–130 in 2023–2025), and they no longer feed paid parlays.</p></div>
+      
       <div><h3>Long shots and parlays</h3><p><b>Long shots (since Oct 12):</b> each betting window gets the 3-, 4- and 5-leg parlays of its best real bets, one leg per game, ranked by estimated win rate, locked with the first Sunday game-day lock (until Oct 16, 2026 also with the early card on Sunday night), 1% of the bankroll each; built to hit rarely and pay big. <b>Teasers and short parlays:</b> Every run rebuilds 2- and 3-leg parlays from the highest-confidence legs of any type (an estimated win rate of 53%+: active rules and totals whose record clears that bar; High every-game spread picks were legs until they were retired Oct 11) and 2- and 3-team teasers from underdogs at +1.5/+2.5, only when the legs’ estimated win rates make the parlay worth more than it costs. A spread + big-total parlay is tracked on paper to test whether the model’s biggest total gaps belong in parlays. The card updates every run and locks once, with the first Sunday game-day lock (it was Saturday night until Oct 16, 2026); each type keeps its own record. Types that lose out of sample stay on paper.</p></div>
       <div><h3>Tiers</h3><p><span class="pill t-best">Best Bet</span> a model edge that an independent edge agrees with. <span class="pill t-lean">Play</span> total gap 4–8 where injuries move the total 1+ point toward the bet (100–65 since 2018; gaps from team ratings alone went 110–111, so they're on paper). Spread gaps of 1.5–3 went 121–130 in 2023–2025, so since Oct 10 they're graded on paper until live results earn them back (they still become Best Bets when an independent edge agrees). <span class="pill t-angle">Angle</span> a standalone edge (wind, injury cluster, travel) the model doesn't contradict. <span class="pill t-verify">Verify</span> big gaps, which usually mean news the model can't see.</p></div>
       <div><h3>Self-learning</h3><p>Every run archives lines, Polymarket prices, projections, starters, forecasts and injury reads. Weekly, the lab re-tests model settings walk-forward and promotes one only if it beats the champion by a statistically significant margin. A discovery engine searches thousands of candidate rules, keeps the few that replicate on later seasons, and tracks them on paper. A live monitor promotes or retires rules from their real results.</p></div>
@@ -1174,7 +1175,7 @@ $('splits').innerHTML = sp.length ? sp.map(g => `<div class="split-row"><b>${g.a
 // ---------- record by season ----------
 const R = D.records || {};
 const ORDER = ['best','spread_lean','total_edge','spread_edge'];
-const COLS = (R.types || []).filter(t => t.key !== 'teaser_all').sort((a, b) => {
+const COLS = (R.types || []).filter(t => t.key !== 'teaser_all' && t.key !== 'best').sort((a, b) => {
   const ia = ORDER.indexOf(a.key), ib = ORDER.indexOf(b.key);
   return (ia < 0 ? (a.key === 'teaser' ? 99 : 50) : ia) - (ib < 0 ? (b.key === 'teaser' ? 99 : 50) : ib);
 }).map(t => [t.key, t.short || t.name]);
@@ -1218,7 +1219,6 @@ document.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', (
 }));
 const B = (R.totals || {}).best, SP = (R.totals || {}).spread_lean;
 $('rec-note').innerHTML = `<strong>How to read this.</strong> Backtest seasons are walk-forward: each week is projected using only earlier data and graded at the closing line. ` +
-  (B ? `Best Bets are ${B.w}–${B.l} (${(B.pct * 100).toFixed(1)}%) across ${Object.keys(R.seasons).length} seasons. ` : '') +
   `Green clears break-even (52.4% at −110; 73.9% per teaser leg). The wind, injury-cluster and West-coast angles were found by studying these same seasons, so their backtest numbers flatter them. Their live rows are the honest test. Live bets are graded at the line we locked, which is usually softer than the close.`;
 
 // ---------- model lab ----------
@@ -2129,11 +2129,7 @@ try { if (localStorage.getItem('nfl-filter') === 'flag') $('f-flag').click(); } 
        ${list(BETS, `No bets graded yet this season. Bets are graded after each game at the line they locked at.`)}
        ${small(graded(R))}
        <p class="dnote">1 unit per bet at the locked price. A pick flagged by two rules counts once, under its higher tier. Void bets (a required quarterback didn't start) don't count, and neither do passes (a rule's pick the bankroll skipped because the price left no edge${(() => { const ps = H.filter(h => h.passed && (h.result === 'W' || h.result === 'L')); return ps.length ? `; ${ps.length} so far, ${ps.filter(h => h.result === 'W').length}–${ps.filter(h => h.result === 'L').length}` : ''; })()}). ${jump('bets', "This week's bets →")}</p>`},
-    {key: 'best', lbl: 'Best Bets', big: wl(BB), sub: graded(BB) ? `${tone(BB.u, uTxt(BB.u))} · ${pctTxt(BB)}` : 'no results yet', title: 'Best Bets',
-     body: () => `${stats(BB)}
-       ${backBest.w + backBest.l ? `<p class="dnote">Backtest ${backBest.s0}–${backBest.s1}, each season projected only from earlier data: <b>${backBest.w}–${backBest.l}${backBest.p ? '–' + backBest.p : ''}</b> (${Math.round(backBest.w / (backBest.w + backBest.l) * 100)}%), ${uTxt(backBest.u)}.</p>` : ''}
-       ${list(byKind('best'), 'No Best Bets graded yet this season.')}
-       ${small(graded(BB))}`},
+    // Dec 30, 2026 (Ronnie): Best Bets tile removed from the scoreboard
     // Dec 30, 2026 (Ronnie): retired every-game picks no longer get a scoreboard tile
     ...(EGP.status === 'off' ? [] : [{key: 'ats', lbl: 'Every-game picks', big: wl(AA), sub: EGP.status === 'off' ? `retired after Week ${(EGP.since_week || [0, 6])[1] - 1} · ${tone(AA.units, uTxt(AA.units))}` : `High ${wl(AH)}${(AA.w || 0) + (AA.l || 0) ? ` · ${tone(AA.units, uTxt(AA.units))}` : ''}`, title: 'Every-game picks',
      body: () => `<div class="sb-stats"><span>All <b>${wl(AA)}</b>${graded(AA) ? ' · ' + uTxt(AA.units) : ''}</span><span>High confidence <b>${wl(AH)}</b>${graded(AH) ? ' · ' + uTxt(AH.units) : ''}</span><span>Low <b>${wl(AW)}</b>${graded(AW) ? ' · ' + uTxt(AW.units) : ''}</span></div>
@@ -2442,7 +2438,7 @@ const TABS = [
   ['lab', 'Lab', ['model-lab']],
   ['ratings', 'Ratings', ['team-ratings']],
   ['run', 'Run', ['run-now']],
-  ['about', 'About', ['how-it-works', 'every-game-picks', 'line-shopping']]
+  ['about', 'About', ['how-it-works', 'line-shopping']]
 ];
 const ALWAYS = new Set(['week-recap']);
 const tabOfSec = {}; TABS.forEach(([k, , ids]) => ids.forEach(id => tabOfSec[id] = k));
